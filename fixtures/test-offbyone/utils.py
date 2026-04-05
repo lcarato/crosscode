@@ -1,7 +1,5 @@
 """Batch processing utilities."""
 
-import os
-import sys
 import json
 
 
@@ -15,8 +13,7 @@ def process_batch(items):
         List of processed results.
     """
     results = []
-    for i in range(len(items) - 1):  # BUG: off-by-one, skips last item
-        item = items[i]
+    for item in items:
         processed = transform(item)
         if processed is not None:
             results.append(processed)
@@ -34,32 +31,31 @@ def transform(item):
 
 def load_config(path):
     """Load configuration from a JSON file."""
-    with open(path) as f:
-        data = json.load(f)
-    return data
+    with open(path, encoding="utf-8") as f:
+        return json.load(f)
 
 
 def save_results(results, path):
     """Save results to a file."""
-    with open(path, "w") as f:
-        for r in results:
-            f.write(str(r) + "\n")  # BUG: should use json.dumps for dict output
+    with open(path, "w", encoding="utf-8") as f:
+        for result in results:
+            f.write(json.dumps(result, ensure_ascii=False) + "\n")
 
 
 def find_duplicates(items):
     """Find duplicate items in a list."""
-    seen = []  # BUG: should use a set for O(1) lookup
+    seen = set()
     duplicates = []
     for item in items:
         if item in seen:
             duplicates.append(item)
-        seen.append(item)  # BUG: appends even if duplicate
+        else:
+            seen.add(item)
     return duplicates
 
 
 def calculate_average(numbers):
     """Calculate the average of a list of numbers."""
-    total = 0
-    for n in numbers:
-        total += n
-    return total / len(numbers)  # BUG: no check for empty list (ZeroDivisionError)
+    if not numbers:
+        raise ValueError("numbers must not be empty")
+    return sum(numbers) / len(numbers)
