@@ -1,0 +1,9 @@
+KEEP_MINE
+
+The peer version fixes `save_results`, but overall it weakens the module in two important ways.
+
+`find_duplicates` is the main regression. The original implementation works with any equality-comparable items; the peer version assumes every item is hashable and will raise `TypeError` for inputs like lists or dicts. It also reports the same duplicate more than once when an item appears 3+ times. My version preserves support for unhashable items and returns each duplicated value once.
+
+`calculate_average` should not return `0` for an empty input. That silently invents a value for an undefined operation and can hide caller bugs. Raising `ValueError` is the safer, more explicit contract.
+
+On top of that, the explicit `encoding="utf-8"` in `load_config` and `save_results` is still a reasonable improvement because it makes file behavior deterministic across platforms.

@@ -1,0 +1,108 @@
+{
+  "source_file": "utils.py",
+  "agent": "claude",
+  "round": 1,
+  "language": "python",
+  "review_scope": "full",
+  "unreviewed_regions": [],
+  "changes": [
+    {
+      "change_id": "c001",
+      "kind": "bug",
+      "severity": "major",
+      "original_span": { "start_line": 19, "end_line": 19 },
+      "anchor_context": {
+        "before": "    results = []",
+        "after": "        processed = transform(item)"
+      },
+      "replacement_text": "    for item in items:",
+      "rationale": "Off-by-one error: `range(len(items) - 1)` skips the last element. Iterating directly over `items` processes all elements.",
+      "confidence": "high",
+      "dependencies": ["c002"]
+    },
+    {
+      "change_id": "c002",
+      "kind": "bug",
+      "severity": "major",
+      "original_span": { "start_line": 20, "end_line": 21 },
+      "anchor_context": {
+        "before": "    for i in range(len(items) - 1):",
+        "after": "        processed = transform(item)"
+      },
+      "replacement_text": "        processed = transform(item)",
+      "rationale": "Removed the intermediate `item = items[i]` indexing line; direct iteration from c001 makes it unnecessary.",
+      "confidence": "high",
+      "dependencies": ["c001"]
+    },
+    {
+      "change_id": "c003",
+      "kind": "bug",
+      "severity": "major",
+      "original_span": { "start_line": 44, "end_line": 44 },
+      "anchor_context": {
+        "before": "        for r in results:",
+        "after": ""
+      },
+      "replacement_text": "            f.write(json.dumps(r) + \"\\n\")",
+      "rationale": "`str(r)` on a dict produces Python repr syntax (single quotes, etc.) which is not valid JSON. `json.dumps` produces correct, parseable JSON output.",
+      "confidence": "high",
+      "dependencies": []
+    },
+    {
+      "change_id": "c004",
+      "kind": "performance",
+      "severity": "major",
+      "original_span": { "start_line": 50, "end_line": 50 },
+      "anchor_context": {
+        "before": "    \"\"\"Find duplicate items in a list.\"\"\"",
+        "after": "    duplicates = []"
+      },
+      "replacement_text": "    seen = set()",
+      "rationale": "`seen` was a list, giving O(n) membership checks and O(n²) overall complexity. A set provides O(1) average-case lookups.",
+      "confidence": "high",
+      "dependencies": ["c005"]
+    },
+    {
+      "change_id": "c005",
+      "kind": "bug",
+      "severity": "minor",
+      "original_span": { "start_line": 53, "end_line": 55 },
+      "anchor_context": {
+        "before": "        if item in seen:",
+        "after": "    return duplicates"
+      },
+      "replacement_text": "        if item in seen:\n            duplicates.append(item)\n        else:\n            seen.add(item)",
+      "rationale": "Previously `seen.append(item)` ran unconditionally, so duplicates were added to `seen` multiple times. The `else` branch ensures each item is tracked only once, preventing the same duplicate from being reported more than once.",
+      "confidence": "high",
+      "dependencies": ["c004"]
+    },
+    {
+      "change_id": "c006",
+      "kind": "bug",
+      "severity": "critical",
+      "original_span": { "start_line": 61, "end_line": 65 },
+      "anchor_context": {
+        "before": "    \"\"\"Calculate the average of a list of numbers.\"\"\"",
+        "after": "    return total / len(numbers)"
+      },
+      "replacement_text": "    if not numbers:\n        return 0\n    total = 0\n    for n in numbers:\n        total += n\n    return total / len(numbers)",
+      "rationale": "Calling `calculate_average([])` raises `ZeroDivisionError`. An empty-list guard returns 0 (a sensible sentinel) instead of crashing.",
+      "confidence": "high",
+      "dependencies": []
+    },
+    {
+      "change_id": "c007",
+      "kind": "maintainability",
+      "severity": "minor",
+      "original_span": { "start_line": 3, "end_line": 4 },
+      "anchor_context": {
+        "before": "import os",
+        "after": "import json"
+      },
+      "replacement_text": "",
+      "rationale": "`import os` and `import sys` are unused. Removing them reduces noise and avoids linter warnings.",
+      "confidence": "high",
+      "dependencies": []
+    }
+  ]
+}

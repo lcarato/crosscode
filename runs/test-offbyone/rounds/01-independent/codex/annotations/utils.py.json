@@ -1,0 +1,76 @@
+{
+  "source_file": "utils.py",
+  "agent": "codex",
+  "round": 1,
+  "language": "python",
+  "review_scope": "full",
+  "unreviewed_regions": [],
+  "changes": [
+    {
+      "change_id": "x001",
+      "kind": "maintainability",
+      "severity": "minor",
+      "original_span": { "start_line": 3, "end_line": 5 },
+      "anchor_context": { "before": "", "after": "" },
+      "replacement_text": "import json",
+      "rationale": "Removed unused imports to reduce noise and make dependencies clearer.",
+      "confidence": "high",
+      "dependencies": []
+    },
+    {
+      "change_id": "x002",
+      "kind": "correctness",
+      "severity": "major",
+      "original_span": { "start_line": 17, "end_line": 23 },
+      "anchor_context": { "before": "    \"\"\"", "after": "" },
+      "replacement_text": "    results = []\n    for item in items:\n        processed = transform(item)\n        if processed is not None:\n            results.append(processed)\n    return results",
+      "rationale": "Iterating directly over the input fixes the off-by-one bug that skipped the last item and simplifies the loop.",
+      "confidence": "high",
+      "dependencies": []
+    },
+    {
+      "change_id": "x003",
+      "kind": "maintainability",
+      "severity": "minor",
+      "original_span": { "start_line": 35, "end_line": 39 },
+      "anchor_context": { "before": "", "after": "" },
+      "replacement_text": "def load_config(path):\n    \"\"\"Load configuration from a JSON file.\"\"\"\n    with open(path, encoding=\"utf-8\") as f:\n        return json.load(f)",
+      "rationale": "Using an explicit UTF-8 encoding makes file handling deterministic across platforms and removes an unnecessary temporary variable.",
+      "confidence": "high",
+      "dependencies": []
+    },
+    {
+      "change_id": "x004",
+      "kind": "correctness",
+      "severity": "major",
+      "original_span": { "start_line": 42, "end_line": 46 },
+      "anchor_context": { "before": "", "after": "" },
+      "replacement_text": "def save_results(results, path):\n    \"\"\"Save results to a file.\"\"\"\n    with open(path, \"w\", encoding=\"utf-8\") as f:\n        for result in results:\n            f.write(json.dumps(result, ensure_ascii=False) + \"\\n\")",
+      "rationale": "Serializing each record as JSON preserves valid structured output instead of writing Python repr strings, and explicit UTF-8 keeps output encoding predictable.",
+      "confidence": "high",
+      "dependencies": []
+    },
+    {
+      "change_id": "x005",
+      "kind": "performance",
+      "severity": "major",
+      "original_span": { "start_line": 49, "end_line": 57 },
+      "anchor_context": { "before": "", "after": "" },
+      "replacement_text": "def find_duplicates(items):\n    \"\"\"Find duplicate items in a list.\"\"\"\n    seen_hashable = set()\n    seen_unhashable = []\n    duplicate_hashable = set()\n    duplicate_unhashable = []\n    duplicates = []\n\n    for item in items:\n        try:\n            if item in seen_hashable:\n                if item not in duplicate_hashable:\n                    duplicate_hashable.add(item)\n                    duplicates.append(item)\n            else:\n                seen_hashable.add(item)\n        except TypeError:\n            if item in seen_unhashable:\n                if item not in duplicate_unhashable:\n                    duplicate_unhashable.append(item)\n                    duplicates.append(item)\n            else:\n                seen_unhashable.append(item)\n\n    return duplicates",
+      "rationale": "This avoids repeated linear membership checks for hashable values, preserves support for unhashable items, and returns each duplicated value only once.",
+      "confidence": "medium",
+      "dependencies": []
+    },
+    {
+      "change_id": "x006",
+      "kind": "bug",
+      "severity": "major",
+      "original_span": { "start_line": 60, "end_line": 65 },
+      "anchor_context": { "before": "", "after": "" },
+      "replacement_text": "def calculate_average(numbers):\n    \"\"\"Calculate the average of a list of numbers.\"\"\"\n    if not numbers:\n        raise ValueError(\"numbers must not be empty\")\n    return sum(numbers) / len(numbers)",
+      "rationale": "Average calculation on an empty list is undefined; raising a clear ValueError prevents an uninformative ZeroDivisionError and simplifies the implementation.",
+      "confidence": "high",
+      "dependencies": []
+    }
+  ]
+}

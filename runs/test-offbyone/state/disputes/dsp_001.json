@@ -1,0 +1,51 @@
+{
+  "dispute_id": "dsp_001",
+  "file": "utils.py",
+  "symbol": "transform",
+  "original_span": {
+    "start_line": 31,
+    "end_line": 65
+  },
+  "status": "escalated",
+  "opened_in_round": 1,
+  "resolved_in_round": null,
+  "related_change_ids": [
+    "c003",
+    "c004",
+    "c005",
+    "c006",
+    "x003",
+    "x004",
+    "x005",
+    "x006"
+  ],
+  "candidates": {
+    "claude": {
+      "text": "\ndef load_config(path):\n    \"\"\"Load configuration from a JSON file.\"\"\"\n    with open(path) as f:\n        data = json.load(f)\n    return data\n\n\ndef save_results(results, path):\n    \"\"\"Save results to a file.\"\"\"\n    with open(path, \"w\") as f:\n        for r in results:\n            f.write(json.dumps(r) + \"\\n\")\n\n\ndef find_duplicates(items):\n    \"\"\"Find duplicate items in a list.\"\"\"\n    seen = set()\n    duplicates = []\n    for item in items:\n        if item in seen:\n            duplicates.append(item)\n        else:\n            seen.add(item)\n    return duplicates\n\n\ndef calculate_average(numbers):\n    \"\"\"Calculate the average of a list of numbers.\"\"\"\n    if not numbers:\n        return 0\n    total = 0\n    for n in numbers:\n        total += n\n    return total / len(numbers)\n",
+      "rationale": "`str(r)` on a dict produces Python repr syntax (single quotes, etc.) which is not valid JSON. `json.dumps` produces correct, parseable JSON output.",
+      "change_ids": [
+        "c003",
+        "c004",
+        "c005",
+        "c006"
+      ]
+    },
+    "codex": {
+      "text": "\ndef load_config(path):\n    \"\"\"Load configuration from a JSON file.\"\"\"\n    with open(path, encoding=\"utf-8\") as f:\n        return json.load(f)\n\n\ndef save_results(results, path):\n    \"\"\"Save results to a file.\"\"\"\n    with open(path, \"w\", encoding=\"utf-8\") as f:\n        for result in results:\n            f.write(json.dumps(result, ensure_ascii=False) + \"\\n\")\n\n\ndef find_duplicates(items):\n    \"\"\"Find duplicate items in a list.\"\"\"\n    seen_hashable = set()\n    seen_unhashable = []\n    duplicate_hashable = set()\n    duplicate_unhashable = []\n    duplicates = []\n\n    for item in items:\n        try:\n            if item in seen_hashable:\n                if item not in duplicate_hashable:\n                    duplicate_hashable.add(item)\n                    duplicates.append(item)\n            else:\n                seen_hashable.add(item)\n        except TypeError:\n            if item in seen_unhashable:\n                if item not in duplicate_unhashable:\n                    duplicate_unhashable.append(item)\n                    duplicates.append(item)\n            else:\n                seen_unhashable.append(item)\n\n    return duplicates\n\n\ndef calculate_average(numbers):\n    \"\"\"Calculate the average of a list of numbers.\"\"\"\n    if not numbers:\n        raise ValueError(\"numbers must not be empty\")\n    return sum(numbers) / len(numbers)\n",
+      "rationale": "Using an explicit UTF-8 encoding makes file handling deterministic across platforms and removes an unnecessary temporary variable.",
+      "change_ids": [
+        "x003",
+        "x004",
+        "x005",
+        "x006"
+      ]
+    }
+  },
+  "gemma_verdict": null,
+  "reconciliation": {
+    "claude_disposition": "propose_third",
+    "codex_disposition": "keep_mine",
+    "final_text": "",
+    "resolution": "unresolved"
+  }
+}

@@ -1,0 +1,37 @@
+{
+  "slug": "test-offbyone",
+  "created": "2026-04-05T23:21:27Z",
+  "source_commit": "none",
+  "review_profile": "general",
+  "formatter": null,
+  "linter": null,
+  "agents": {
+    "claude": {
+      "cmd": "claude -p",
+      "role": "primary"
+    },
+    "codex": {
+      "cmd": "codex exec --skip-git-repo-check",
+      "role": "primary"
+    },
+    "gemma": {
+      "cmd": "ollama run gemma3:27b",
+      "role": "adjudicator"
+    }
+  },
+  "max_workers": 2,
+  "targets": [
+    {
+      "file": "utils.py",
+      "sha256": "69a092e6b211b5460da54b96c296a1468297c50fdada17bb8f96dd282af470f3",
+      "status": "escalated",
+      "round": 1
+    }
+  ],
+  "context_files": [],
+  "disputes": [
+    "dsp_001"
+  ],
+  "current_phase": "done",
+  "round_cap": 3
+}

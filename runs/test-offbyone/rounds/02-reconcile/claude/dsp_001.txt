@@ -1,0 +1,41 @@
+PROPOSE_THIRD
+
+The peer version has genuine improvements (UTF-8 encoding, `ensure_ascii=False`, `sum()` simplification) but two issues:
+
+1. `find_duplicates` is over-engineered — handling unhashable types wasn't in scope and adds ~15 lines of complexity for a rare edge case.
+2. `calculate_average` raising `ValueError` on empty input changes the contract vs. my `return 0` — but the peer's version is arguably more correct (returning 0 for an empty average is misleading). I'll keep the raise.
+
+```python
+def load_config(path):
+    """Load configuration from a JSON file."""
+    with open(path, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def save_results(results, path):
+    """Save results to a file."""
+    with open(path, "w", encoding="utf-8") as f:
+        for result in results:
+            f.write(json.dumps(result, ensure_ascii=False) + "\n")
+
+
+def find_duplicates(items):
+    """Find duplicate items in a list."""
+    seen = set()
+    duplicates = []
+    for item in items:
+        if item in seen:
+            duplicates.append(item)
+        else:
+            seen.add(item)
+    return duplicates
+
+
+def calculate_average(numbers):
+    """Calculate the average of a list of numbers."""
+    if not numbers:
+        raise ValueError("numbers must not be empty")
+    return sum(numbers) / len(numbers)
+```
+
+Takes the peer's UTF-8 and `ensure_ascii=False` improvements, keeps my clean `find_duplicates` implementation, and adopts the peer's `ValueError` over my silent `return 0`.

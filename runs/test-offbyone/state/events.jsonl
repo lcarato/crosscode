@@ -1,0 +1,8 @@
+{"ts": "2026-04-05T23:21:27Z", "event": "run_started", "slug": "test-offbyone", "targets": ["utils.py"]}
+{"ts": "2026-04-05T23:21:27Z", "event": "round_started", "round": 1, "phase": "independent", "agents": ["claude", "codex"]}
+{"ts": "2026-04-05T23:23:02Z", "event": "agent_completed", "agent": "claude", "round": 1, "files_reviewed": ["utils.py"]}
+{"ts": "2026-04-05T23:23:02Z", "event": "agent_completed", "agent": "codex", "round": 1, "files_reviewed": ["utils.py"]}
+{"ts": "2026-04-05T23:23:02Z", "event": "disputes_detected", "count": 1, "ids": ["dsp_001"]}
+{"ts": "2026-04-05T23:23:35Z", "event": "dispute_unresolved", "dispute_id": "dsp_001", "round": 2}
+{"ts": "2026-04-05T23:23:35Z", "event": "dispute_escalated", "dispute_id": "dsp_001", "reason": "gemma_skipped"}
+{"ts": "2026-04-05T23:23:35Z", "event": "run_completed", "converged": 0, "escalated": 1}
