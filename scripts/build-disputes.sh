@@ -57,30 +57,24 @@ for target in manifest["targets"]:
         print(f"  WARNING: Missing corrected file for {name}, skipping")
         continue
 
-    # Apply formatter if configured
-    claude_cmp = claude_path
-    codex_cmp = codex_path
-    tmp_files = []
-
+    # Apply formatter if configured (normalizes style before diffing)
     if formatter:
-        import tempfile, shutil
-        claude_tmp = tempfile.mktemp(suffix=os.path.splitext(name)[1])
-        codex_tmp = tempfile.mktemp(suffix=os.path.splitext(name)[1])
-        shutil.copy2(claude_path, claude_tmp)
-        shutil.copy2(codex_path, codex_tmp)
-        os.system(f"{formatter} {claude_tmp} 2>/dev/null")
-        os.system(f"{formatter} {codex_tmp} 2>/dev/null")
-        claude_cmp = claude_tmp
-        codex_cmp = codex_tmp
-        tmp_files = [claude_tmp, codex_tmp]
+        fmt_args = shlex.split(formatter)
+        for src, label in [(claude_path, "claude"), (codex_path, "codex")]:
+            tmp = tempfile.mktemp(suffix=os.path.splitext(name)[1])
+            shutil.copy2(src, tmp)
+            try:
+                subprocess.run(fmt_args + [tmp], capture_output=True, timeout=30)
+                # Replace the original corrected file with the formatted version
+                shutil.copy2(tmp, src)
+            except Exception:
+                print(f"    WARNING: formatter failed on {label}/{name}, using unformatted")
+            finally:
+                try: os.unlink(tmp)
+                except OSError: pass
 
-    # Diff the two corrected files
-    result = subprocess.run(["diff", "-u", claude_cmp, codex_cmp], capture_output=True, text=True)
-
-    # Clean up temp files
-    for tf in tmp_files:
-        try: os.unlink(tf)
-        except: pass
+    # Diff the two corrected files (now formatted if formatter was configured)
+    result = subprocess.run(["diff", "-u", claude_path, codex_path], capture_output=True, text=True)
 
     if result.returncode == 0:
         print(f"  {name}: CONVERGED (no differences)")
