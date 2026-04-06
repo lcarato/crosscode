@@ -89,7 +89,10 @@ SOURCE_COMMIT=$(git -C "$(dirname "$(realpath "${TARGETS[0]}")")" rev-parse HEAD
 
 # Build manifest JSON via Python for safety
 python3 - "$RUN_DIR" "$SLUG" "$SOURCE_COMMIT" "$PROFILE" "$FORMATTER" "$CLAUDE_CMD" "$CODEX_CMD" "$GEMMA_CMD" "$CROSSCODE_MAX_WORKERS" "$CROSSCODE_ROUND_CAP" <<'PYEOF'
-import json, sys, os, hashlib
+import hashlib
+import json
+import os
+import sys
 
 run_dir = sys.argv[1]
 slug = sys.argv[2]

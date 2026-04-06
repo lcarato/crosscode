@@ -21,7 +21,15 @@ echo "=== CrossCode Dispute Detection ==="
 echo "Run: $SLUG"
 
 python3 - "$RUN_DIR" "$FORMATTER" <<'PYEOF'
-import json, re, os, subprocess, sys, hashlib
+import difflib
+import json
+import os
+import re
+import shlex
+import shutil
+import subprocess
+import sys
+import tempfile
 
 run_dir = sys.argv[1]
 formatter = sys.argv[2] if len(sys.argv) > 2 and sys.argv[2] else None
@@ -164,6 +172,7 @@ for target in manifest["targets"]:
 
         claude_cids = find_related_changes(claude_ann, orig_start, orig_end)
         codex_cids = find_related_changes(codex_ann, orig_start, orig_end)
+        related_change_ids = claude_cids + codex_cids
 
         dispute = {
             "dispute_id": did,
@@ -173,21 +182,21 @@ for target in manifest["targets"]:
             "status": "open",
             "opened_in_round": 1,
             "resolved_in_round": None,
-            "related_change_ids": claude_cids + codex_cids,
+            "related_change_ids": related_change_ids,
             "candidates": {
                 "claude": {
                     "text": claude_text,
                     "rationale": get_rationale(claude_ann, claude_cids),
-                    "change_ids": claude_cids
+                    "change_ids": claude_cids,
                 },
                 "codex": {
                     "text": codex_text,
                     "rationale": get_rationale(codex_ann, codex_cids),
-                    "change_ids": codex_cids
-                }
+                    "change_ids": codex_cids,
+                },
             },
             "gemma_verdict": None,
-            "reconciliation": None
+            "reconciliation": None,
         }
 
         dispute_path = os.path.join(disputes_dir, f"{did}.json")

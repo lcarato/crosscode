@@ -47,8 +47,12 @@ if [[ "$GEMMA_AVAILABLE" == true ]]; then
 fi
 
 python3 - "$RUN_DIR" "$DISPUTES_DIR" "$TARGETS_DIR" "$GEMMA_REQ_DIR" "$GEMMA_RESP_DIR" "$PROFILE" "$GEMMA_CMD" "$GEMMA_AVAILABLE" <<'PYEOF'
-import json, os, sys, subprocess, re
+import json, os, sys, subprocess, re, shlex
 from datetime import datetime, timezone
+
+def extract_reason(keyword, response):
+    m = re.search(rf'{keyword}[:\s\u2014\u2013-]*(.+)', response, re.IGNORECASE)
+    return m.group(1).strip() if m else ""
 
 run_dir = sys.argv[1]
 disputes_dir = sys.argv[2]
@@ -89,7 +93,7 @@ for dfile in dispute_files:
         func_end = min(len(lines), end + 10)
         enclosing_context = "".join(lines[func_start:func_end])
         nearby = "".join(lines[max(0, start-5):min(len(lines), end+5)])
-    except:
+    except Exception:
         original_code = "<unavailable>"
         enclosing_context = "<unavailable>"
         nearby = "<unavailable>"
@@ -129,63 +133,59 @@ Which version is better? Respond with exactly one of:
     print(f"  {did}: {fname}:{symbol} (lines {start}-{end})")
 
     if not gemma_available:
-        # Escalate directly
+        response = "INSUFFICIENT_CONTEXT — Gemma unavailable — adjudication skipped"
         dispute["gemma_verdict"] = {
             "preference": "insufficient_context",
-            "reason": "Gemma unavailable — adjudication skipped"
+            "reason": "Gemma unavailable — adjudication skipped",
         }
-        print(f"    Gemma unavailable — marking as insufficient_context")
+        print("    Gemma unavailable — marking as insufficient_context")
     else:
-        # Invoke Gemma
         try:
             result = subprocess.run(
-                gemma_cmd.split() + [prompt],
-                capture_output=True, text=True, timeout=120
+                shlex.split(gemma_cmd),
+                input=prompt,
+                capture_output=True,
+                text=True,
+                timeout=120,
             )
-            response = result.stdout.strip()
+            response = result.stdout.strip() or result.stderr.strip()
+            if result.returncode != 0 and not response:
+                response = f"INSUFFICIENT_CONTEXT — command failed with exit code {result.returncode}"
         except subprocess.TimeoutExpired:
             response = "INSUFFICIENT_CONTEXT — timeout"
-        except Exception as e:
-            response = f"INSUFFICIENT_CONTEXT — error: {e}"
+        except Exception as exc:
+            response = f"INSUFFICIENT_CONTEXT — error: {exc}"
 
-        # Save response
-        resp_path = os.path.join(gemma_resp_dir, f"{did}.txt")
-        with open(resp_path, "w") as f:
-            f.write(response)
-
-        # Parse verdict
         upper = response.upper()
-        if "PREFER_A" in upper:
+        if re.search(r'^\s*PREFER_A\b', upper, re.MULTILINE):
             preference = "prefer_claude"
-            # Extract reason (everything after PREFER_A on same line or next line)
-            reason_match = re.search(r'PREFER_A[:\s—–-]*(.+)', response, re.IGNORECASE)
-            reason = reason_match.group(1).strip() if reason_match else ""
-        elif "PREFER_B" in upper:
+            reason = extract_reason("PREFER_A", response)
+        elif re.search(r'^\s*PREFER_B\b', upper, re.MULTILINE):
             preference = "prefer_codex"
-            reason_match = re.search(r'PREFER_B[:\s—–-]*(.+)', response, re.IGNORECASE)
-            reason = reason_match.group(1).strip() if reason_match else ""
+            reason = extract_reason("PREFER_B", response)
         else:
             preference = "insufficient_context"
-            reason_match = re.search(r'INSUFFICIENT_CONTEXT[:\s—–-]*(.+)', response, re.IGNORECASE)
-            reason = reason_match.group(1).strip() if reason_match else ""
+            reason = extract_reason("INSUFFICIENT_CONTEXT", response)
 
         dispute["gemma_verdict"] = {
             "preference": preference,
-            "reason": reason
+            "reason": reason,
         }
         print(f"    Gemma verdict: {preference} — {reason[:80]}")
 
-    # Write to dispute file
+    resp_path = os.path.join(gemma_resp_dir, f"{did}.txt")
+    with open(resp_path, "w") as f:
+        f.write(response + ("\n" if response and not response.endswith("\n") else ""))
+
     with open(dpath, "w") as f:
         json.dump(dispute, f, indent=2)
 
-    # Write event
     ts = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     event = {
         "ts": ts,
         "event": "gemma_invoked",
         "dispute_id": did,
-        "verdict": dispute["gemma_verdict"]["preference"]
+        "verdict": dispute["gemma_verdict"]["preference"],
     }
     with open(events_path, "a") as f:
         f.write(json.dumps(event) + "\n")

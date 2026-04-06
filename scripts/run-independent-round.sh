@@ -136,21 +136,20 @@ Rules:
 PROMPT
 }
 
-# Parse agent output and extract files + annotations
 parse_agent_output() {
   local AGENT="$1"
   local OUTPUT_FILE="$2"
   local AGENT_DIR="$ROUND_DIR/$AGENT"
 
   python3 <<PYEOF
-import re, os, json
+import os
+import re
 
 with open("$OUTPUT_FILE", "r") as f:
     content = f.read()
 
 agent_dir = "$AGENT_DIR"
 
-# Extract file blocks
 file_pattern = r'\x60\x60\x60file:(\S+)\s*\n(.*?)\n\x60\x60\x60'
 found_files = 0
 for match in re.finditer(file_pattern, content, re.DOTALL):
@@ -182,44 +181,73 @@ for match in re.finditer(ann_pattern, content, re.DOTALL):
 
 if found_files == 0:
     print("  WARNING: No file blocks found in output. Attempting fallback parse...")
-    # Fallback: look for any code blocks and try to match filenames
     code_pattern = r'\x60\x60\x60(?:python|javascript|typescript|go|rust|java|c|cpp)?\s*\n(.*?)\n\x60\x60\x60'
-    blocks = re.findall(code_pattern, content, re.DOTALL)
-    # Also try to find JSON blocks for annotations
     json_pattern = r'\x60\x60\x60json\s*\n(.*?)\n\x60\x60\x60'
+    blocks = re.findall(code_pattern, content, re.DOTALL)
     json_blocks = re.findall(json_pattern, content, re.DOTALL)
-
     print(f"  Found {len(blocks)} code blocks and {len(json_blocks)} JSON blocks")
 PYEOF
 }
 
-# Invoke Claude
+run_agent() {
+  local COMMAND="$1"
+  local PROMPT_FILE="$2"
+  local OUTPUT_FILE="$3"
+
+  python3 - "$COMMAND" "$PROMPT_FILE" "$OUTPUT_FILE" <<'PYEOF'
+import shlex
+import subprocess
+import sys
+
+command = sys.argv[1]
+prompt_file = sys.argv[2]
+output_file = sys.argv[3]
+
+with open(prompt_file) as f:
+    prompt = f.read()
+
+cmd = shlex.split(command)
+with open(output_file, "w") as out:
+    result = subprocess.run(
+        cmd,
+        input=prompt,
+        stdout=out,
+        stderr=subprocess.DEVNULL,
+        text=True,
+    )
+
+sys.exit(result.returncode)
+PYEOF
+}
+
 CLAUDE_PROMPT=$(build_prompt "claude")
 CLAUDE_RAW="$ROUND_DIR/claude/raw_output.txt"
 CLAUDE_PROMPT_FILE=$(mktemp)
-echo "$CLAUDE_PROMPT" > "$CLAUDE_PROMPT_FILE"
+printf '%s' "$CLAUDE_PROMPT" > "$CLAUDE_PROMPT_FILE"
 
-echo "[Claude] Starting review..."
-cat "$CLAUDE_PROMPT_FILE" | $CLAUDE_CMD --dangerously-skip-permissions - > "$CLAUDE_RAW" 2>/dev/null &
-CLAUDE_PID=$!
-
-# Invoke Codex
 CODEX_PROMPT=$(build_prompt "codex")
 CODEX_RAW="$ROUND_DIR/codex/raw_output.txt"
 CODEX_PROMPT_FILE=$(mktemp)
-echo "$CODEX_PROMPT" > "$CODEX_PROMPT_FILE"
+printf '%s' "$CODEX_PROMPT" > "$CODEX_PROMPT_FILE"
+
+cleanup() {
+  rm -f "$CLAUDE_PROMPT_FILE" "$CODEX_PROMPT_FILE"
+}
+trap cleanup EXIT
+
+echo "[Claude] Starting review..."
+run_agent "$CLAUDE_CMD --dangerously-skip-permissions -" "$CLAUDE_PROMPT_FILE" "$CLAUDE_RAW" &
+CLAUDE_PID=$!
 
 echo "[Codex] Starting review..."
-cat "$CODEX_PROMPT_FILE" | $CODEX_CMD - > "$CODEX_RAW" 2>/dev/null &
+run_agent "$CODEX_CMD -" "$CODEX_PROMPT_FILE" "$CODEX_RAW" &
 CODEX_PID=$!
 
-# Wait for both
 echo ""
 echo "Waiting for agents..."
 wait $CLAUDE_PID && echo "[Claude] Complete." || echo "[Claude] Exited with code $?"
 wait $CODEX_PID && echo "[Codex] Complete." || echo "[Codex] Exited with code $?"
 
-# Parse outputs
 echo ""
 echo "Parsing Claude output..."
 parse_agent_output "claude" "$CLAUDE_RAW"

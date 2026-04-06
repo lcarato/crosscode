@@ -40,9 +40,14 @@ echo "=== CrossCode Reconciliation Round $ROUND_NUM ==="
 echo "Run: $SLUG"
 [[ "$GEMMA_INFORMED" == true ]] && echo "Mode: Gemma-informed final pass"
 
-# Process all open disputes via Python for cleaner JSON handling
 python3 - "$RUN_DIR" "$DISPUTES_DIR" "$TARGETS_DIR" "$RECON_DIR" "$ROUND_NUM" "$GEMMA_INFORMED" "$CLAUDE_CMD" "$CODEX_CMD" <<'PYEOF'
-import json, os, sys, subprocess, re, tempfile
+import concurrent.futures
+import json
+import os
+import re
+import shlex
+import subprocess
+import sys
 from datetime import datetime, timezone
 
 run_dir = sys.argv[1]

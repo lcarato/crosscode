@@ -23,8 +23,13 @@ echo "=== CrossCode Output Assembly ==="
 echo "Run: $SLUG"
 
 python3 - "$RUN_DIR" <<'PYEOF'
-import json, os, sys, subprocess
+import json
+import os
+import subprocess
+import sys
+from collections import defaultdict
 from datetime import datetime, timezone
+from difflib import SequenceMatcher
 
 run_dir = sys.argv[1]
 manifest_path = os.path.join(run_dir, "state", "manifest.json")

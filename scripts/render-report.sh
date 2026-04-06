@@ -14,8 +14,10 @@ MANIFEST="$RUN_DIR/state/manifest.json"
 echo "=== CrossCode Report Generation ==="
 
 python3 - "$RUN_DIR" <<'PYEOF'
-import json, os, sys
-from datetime import datetime
+import json
+import os
+import shlex
+import sys
 
 run_dir = sys.argv[1]
 manifest_path = os.path.join(run_dir, "state", "manifest.json")
@@ -53,24 +55,26 @@ if os.path.isdir(disputes_dir):
         with open(os.path.join(disputes_dir, dfile)) as f:
             disputes.append(json.load(f))
 
-# Count stats
 total_claude = sum(len(changes) for changes in all_changes["claude"].values())
 total_codex = sum(len(changes) for changes in all_changes["codex"].values())
 total_disputes = len(disputes)
 resolved_in_recon = sum(1 for d in disputes if d.get("resolved_in_round") == 2)
 resolved_after_gemma = sum(1 for d in disputes if d.get("resolved_in_round") == 3)
-escalated = sum(1 for d in disputes if d["status"] == "escalated")
-converged_files = sum(1 for t in targets if t["status"] == "converged")
-escalated_files = sum(1 for t in targets if t["status"] == "escalated")
-agreed_immediately = total_disputes == 0  # will refine below
+escalated = sum(1 for d in disputes if d.get("status") == "escalated")
+open_disputes = sum(1 for d in disputes if d.get("status") == "open")
+converged_files = sum(1 for t in targets if t.get("status") == "converged")
+escalated_files = sum(1 for t in targets if t.get("status") == "escalated")
 
 target_names = [t["file"] for t in targets]
 
-# Build report
 lines = []
 lines.append(f"# CrossCode Report: {slug}")
 lines.append("")
-lines.append(f"**Date:** {created[:10]} | **Profile:** {profile} | **Targets:** {', '.join(target_names)}")
+lines.append(
+    f"**Date:** {md_cell(created[:10] if created != 'unknown' else created)} | "
+    f"**Profile:** {md_cell(profile)} | "
+    f"**Targets:** {md_cell(', '.join(target_names))}"
+)
 lines.append(f"**Result:** {converged_files} file(s) converged, {escalated_files} escalated")
 lines.append("")
 
@@ -80,6 +84,8 @@ lines.append(f"- {total_disputes} disputes detected")
 if total_disputes > 0:
     lines.append(f"- {resolved_in_recon} resolved in reconciliation, {resolved_after_gemma} resolved after Gemma adjudication")
     lines.append(f"- {escalated} escalated to user")
+    if open_disputes:
+        lines.append(f"- {open_disputes} dispute(s) still open in run state")
 else:
     lines.append("- All changes agreed immediately")
 lines.append("")
@@ -90,7 +96,7 @@ for target in targets:
     lines.append(f"## {fname}")
     lines.append("")
 
-    # Agreed changes (from annotations that both agents made similarly)
+    # Agreed changes
     claude_changes = all_changes["claude"].get(fname, [])
     codex_changes = all_changes["codex"].get(fname, [])
 
