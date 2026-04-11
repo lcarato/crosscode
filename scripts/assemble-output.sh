@@ -14,7 +14,7 @@ MANIFEST="$RUN_DIR/state/manifest.json"
 SLUG=$(jq -r '.slug' "$MANIFEST")
 PHASE=$(jq -r '.current_phase' "$MANIFEST")
 
-if [[ "$PHASE" != "assemble" ]]; then
+if [[ "$PHASE" != "assemble" && "$PHASE" != "done" ]]; then
   echo "Skipping assembly: current phase is '$PHASE'"
   exit 0
 fi
@@ -82,16 +82,20 @@ for target in manifest["targets"]:
             file_disputes.append(dispute)
 
     all_resolved = all(d["status"] == "resolved" for d in file_disputes)
-    has_escalated = any(d["status"] == "escalated" for d in file_disputes)
+    has_escalated = any(d["status"] in ("escalated", "open") for d in file_disputes)
 
     if all_resolved and file_disputes:
         # All disputes resolved — build final from Claude's base + apply resolved changes
         # Strategy: start with the version from the winning side of each dispute
         # For simplicity, if most disputes were won by Claude, use Claude's file; else Codex's
         claude_wins = sum(1 for d in file_disputes
-                         if d.get("reconciliation", {}).get("resolution", "").startswith("codex_accepted_claude")
-                         or d.get("reconciliation", {}).get("resolution") == "both_accepted_peer")
-        codex_wins = len(file_disputes) - claude_wins
+                         if d.get("reconciliation", {}).get("resolution", "") in (
+                             "codex_accepted_claude", "both_accepted_peer", "user_chose_claude"
+                         ))
+        codex_wins = sum(1 for d in file_disputes
+                         if d.get("reconciliation", {}).get("resolution", "") in (
+                             "claude_accepted_codex", "user_chose_codex"
+                         ))
 
         if claude_wins >= codex_wins:
             base = claude_path

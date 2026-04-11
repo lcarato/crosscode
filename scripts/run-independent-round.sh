@@ -56,6 +56,42 @@ $(cat "$f")
   done
 fi
 
+# Load static analysis findings if available
+STATIC_ANALYSIS_SECTION=""
+SA_PATH="$RUN_DIR/state/static-analysis.json"
+if [[ -f "$SA_PATH" ]]; then
+  STATIC_ANALYSIS_SECTION=$(python3 - "$SA_PATH" <<'PYEOF'
+import json
+import sys
+
+with open(sys.argv[1]) as f:
+    data = json.load(f)
+
+findings = data.get("findings", {})
+if not any(findings.values()):
+    sys.exit(0)
+
+lines = ["STATIC ANALYSIS FINDINGS (verified by automated tools — address these issues):"]
+lines.append("")
+
+for fname, file_findings in sorted(findings.items()):
+    if not file_findings:
+        continue
+    tools_used = sorted(set(f["tool"] for f in file_findings))
+    lines.append(f"--- FINDINGS FOR {fname} ({', '.join(tools_used)}) ---")
+    for f in sorted(file_findings, key=lambda x: x.get("line") or 0):
+        line = f.get("line", "?")
+        rule = f.get("rule", "")
+        msg = f.get("message", "")
+        sev = f.get("severity", "")
+        lines.append(f"  Line {line}: [{sev}] {rule} — {msg}")
+    lines.append("")
+
+print("\n".join(lines))
+PYEOF
+  )
+fi
+
 # Get target filenames
 TARGET_NAMES=()
 for f in "$TARGETS_DIR"/*; do
@@ -84,7 +120,9 @@ build_prompt() {
   cat <<PROMPT
 You are reviewing code files for correctness, bugs, security, performance, and maintainability.
 Review profile: $PROFILE
-
+${STATIC_ANALYSIS_SECTION:+
+$STATIC_ANALYSIS_SECTION
+}
 FILES UNDER REVIEW (produce corrected versions of these):
 $TARGET_CONTENTS
 ${CONTEXT_CONTENTS:+

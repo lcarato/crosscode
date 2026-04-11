@@ -71,9 +71,9 @@ lines = []
 lines.append(f"# CrossCode Report: {slug}")
 lines.append("")
 lines.append(
-    f"**Date:** {md_cell(created[:10] if created != 'unknown' else created)} | "
-    f"**Profile:** {md_cell(profile)} | "
-    f"**Targets:** {md_cell(', '.join(target_names))}"
+    f"**Date:** {created[:10] if created != 'unknown' else created} | "
+    f"**Profile:** {profile} | "
+    f"**Targets:** {', '.join(target_names)}"
 )
 lines.append(f"**Result:** {converged_files} file(s) converged, {escalated_files} escalated")
 lines.append("")

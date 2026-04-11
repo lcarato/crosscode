@@ -47,6 +47,13 @@ converged_count = 0
 dispute_ids = []
 dispute_num = 0
 
+# Validate formatter availability upfront
+if formatter:
+    fmt_cmd = shlex.split(formatter)[0]
+    if shutil.which(fmt_cmd) is None:
+        print(f"  WARNING: formatter command '{fmt_cmd}' not found in PATH — skipping formatting")
+        formatter = None
+
 for target in manifest["targets"]:
     name = target["file"]
     orig_path = os.path.join(targets_dir, name)
